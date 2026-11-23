@@ -49,12 +49,7 @@ fun EditNoteScreen(
 
     val currentState = state.value
 
-    val imagePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent(),
-        onResult = {
 
-        }
-    )
 
     when(currentState){
         is EditNoteState.Editing -> {
