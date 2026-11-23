@@ -32,7 +32,7 @@ abstract class NotesDataBase: RoomDatabase(){
                 context = context,
                 klass = NotesDataBase::class.java,
                 name = "notes.db"
-            ).build().also { instance = it }
+            ).fallbackToDestructiveMigration(dropAllTables = true).build().also { instance = it }
         }
     }
 }

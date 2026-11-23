@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.mdxam.notes.R
+import com.mdxam.notes.domain.ContentItem
 import com.mdxam.notes.domain.Note
 import com.mdxam.notes.presentation.ui.theme.OtherNotesColors
 import com.mdxam.notes.presentation.ui.theme.PinnedNotesColors
@@ -251,13 +252,16 @@ fun NoteCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(24.dp))
-        Text(
-            text = note.content,
-            fontSize = 16.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 3,
-            fontWeight = FontWeight.Medium,
-            overflow = TextOverflow.Ellipsis
-        )
+
+        note.content.filterIsInstance<ContentItem.Text>().joinToString { it.content }.let{
+            Text(
+                text = it,
+                fontSize = 16.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 3,
+                fontWeight = FontWeight.Medium,
+                overflow = TextOverflow.Ellipsis)
+
+        }
     }
 }

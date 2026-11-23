@@ -1,4 +1,5 @@
 package com.mdxam.notes.data
+import com.mdxam.notes.domain.ContentItem
 import com.mdxam.notes.domain.Note
 import com.mdxam.notes.domain.NotesRepository
 import kotlinx.coroutines.flow.Flow
@@ -10,11 +11,13 @@ class NotesRepositoryImpl @Inject constructor(
 ): NotesRepository {
     override suspend fun addNote(
         title: String,
-        content: String,
+        content: List<ContentItem>,
         isPinned: Boolean,
         updateAt: Long
     ) {
-        val noteDbModel = NoteDbModel(0,title, content,updateAt,isPinned)
+        val note = Note(0,title,content,updateAt,isPinned)
+
+        val noteDbModel = note.toDbModel()
 
         notesDao.addNote(noteDbModel)
     }

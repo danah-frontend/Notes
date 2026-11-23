@@ -2,6 +2,7 @@ package com.mdxam.notes.presentation.screens.editing
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mdxam.notes.domain.ContentItem
 import com.mdxam.notes.domain.DeleteNoteUseCase
 import com.mdxam.notes.domain.EditNoteUseCase
 import com.mdxam.notes.domain.GetNoteUseCase
@@ -28,7 +29,7 @@ class EditNoteViewModel @AssistedInject constructor(
     @AssistedFactory
     interface Factory{
         fun create(
-            @Assisted("noteId") noteId : Int
+            @Assisted noteId : Int
         ): EditNoteViewModel
     }
     private val _state = MutableStateFlow<EditNoteState>(EditNoteState.Initial)
@@ -52,7 +53,8 @@ class EditNoteViewModel @AssistedInject constructor(
             is EditNoteCommand.InputContent -> {
                 _state.update { previousState ->
                     if (previousState is EditNoteState.Editing){
-                        val newNote = previousState.note.copy(content = command.content)
+                        val newContent = ContentItem.Text(command.content)
+                        val newNote = previousState.note.copy(content = listOf(newContent))
                         previousState.copy(note = newNote)
                     }else{
                         previousState
@@ -126,7 +128,17 @@ sealed interface EditNoteState{
         val note: Note
     ): EditNoteState{
         val isSaveEnabled: Boolean
-            get() = note.title.isNotBlank() && note.content.isNotBlank()
+            get() {
+                return when {
+                    note.title.isBlank() -> false
+                    note.content.isEmpty() -> false
+                    else -> {
+                        note.content.any{
+                            it !is ContentItem.Text || it.content.isNotBlank()
+                        }
+                    }
+                }
+            }
     }
 
     data object Finished: EditNoteState
