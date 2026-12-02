@@ -7,7 +7,8 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 class NotesRepositoryImpl @Inject constructor(
-    private val notesDao: NotesDao
+    private val notesDao: NotesDao,
+    private val imageFileManager: ImageFileManager
 ): NotesRepository {
     override suspend fun addNote(
         title: String,
@@ -15,7 +16,7 @@ class NotesRepositoryImpl @Inject constructor(
         isPinned: Boolean,
         updateAt: Long
     ) {
-        val note = Note(0,title,content,updateAt,isPinned)
+        val note = Note(0,title,content.processForStorage(),updateAt,isPinned)
 
         val noteDbModel = note.toDbModel()
 
@@ -23,11 +24,36 @@ class NotesRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteNote(noteId: Int) {
+
+        val noteForDelete = notesDao.getNote(noteId = noteId).toEntity()
+
         notesDao.deleteNote(noteId)
+
+        val urlsToDelete = noteForDelete.content.filterIsInstance<ContentItem.Image>().map{it.url}
+
+        urlsToDelete.forEach {
+            imageFileManager.deleteImage(it)
+        }
     }
 
     override suspend fun editNote(note: Note) {
-        notesDao.addNote(note.toDbModel())
+        val oldNote = notesDao.getNote(note.id).toEntity()
+
+        val oldUrls = oldNote.content.filterIsInstance<ContentItem.Image>().map { it.url }
+
+        val newUrls = note.content.filterIsInstance<ContentItem.Image>().map { it.url }
+
+        val removeUrls = oldUrls - newUrls.toSet()
+
+        removeUrls.forEach {
+            imageFileManager.deleteImage(it)
+        }
+
+        val processContent = note.content.processForStorage()
+
+        val processedNote = note.copy(content = processContent)
+
+        notesDao.addNote(processedNote.toDbModel())
     }
 
     override fun getAllNotes(): Flow<List<Note>> {
@@ -52,5 +78,21 @@ class NotesRepositoryImpl @Inject constructor(
 
     override suspend fun switchPinnedStatus(noteId: Int) {
         notesDao.switchPinnedStatus(noteId)
+    }
+
+    private suspend fun List<ContentItem>.processForStorage(): List<ContentItem>{
+        return map{contentItem ->
+            when(contentItem){
+                is ContentItem.Image -> {
+                    if(imageFileManager.isInternal(contentItem.url)){
+                        contentItem
+                    }else{
+                       val internalPath = imageFileManager.copyImageToInternalStorage(contentItem.url)
+                        ContentItem.Image(internalPath)
+                    }
+                }
+                is ContentItem.Text -> contentItem
+            }
+        }
     }
 }

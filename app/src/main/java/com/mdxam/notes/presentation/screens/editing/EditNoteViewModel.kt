@@ -2,7 +2,9 @@ package com.mdxam.notes.presentation.screens.editing
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import coil3.Uri
 import com.mdxam.notes.domain.ContentItem
+import com.mdxam.notes.domain.ContentItem.*
 import com.mdxam.notes.domain.DeleteNoteUseCase
 import com.mdxam.notes.domain.EditNoteUseCase
 import com.mdxam.notes.domain.GetNoteUseCase
@@ -40,7 +42,12 @@ class EditNoteViewModel @AssistedInject constructor(
         viewModelScope.launch {
             _state.update {
                 val note = getNoteUseCase(noteId)
-                EditNoteState.Editing(note)
+                val content = if(note.content.lastOrNull() !is ContentItem.Text){
+                    note.content + ContentItem.Text("")
+                }else{
+                    note.content
+                }
+                EditNoteState.Editing(note.copy(content = content))
             }
         }
     }
@@ -53,8 +60,15 @@ class EditNoteViewModel @AssistedInject constructor(
             is EditNoteCommand.InputContent -> {
                 _state.update { previousState ->
                     if (previousState is EditNoteState.Editing){
-                        val newContent = ContentItem.Text(command.content)
-                        val newNote = previousState.note.copy(content = listOf(newContent))
+                        val newContent   = previousState.note.content
+                            .mapIndexed { index, item ->
+                                if(index == command.index && item is ContentItem.Text){
+                                    item.copy(content = command.content)
+                                }else{
+                                    item
+                                }
+                            }
+                        val newNote = previousState.note.copy(content = newContent)
                         previousState.copy(note = newNote)
                     }else{
                         previousState
@@ -76,7 +90,10 @@ class EditNoteViewModel @AssistedInject constructor(
                     _state.update{previousState ->
                         if (previousState is EditNoteState.Editing){
                             val note = previousState.note
-                            editNoteUseCase(note)
+                            val content = note.content.filter{
+                                it !is ContentItem.Text || it.content.isNotBlank()
+                            }
+                            editNoteUseCase(note.copy(content = content))
                             EditNoteState.Finished
                         }else{
                             previousState
@@ -98,6 +115,42 @@ class EditNoteViewModel @AssistedInject constructor(
                     }
                 }
             }
+
+            is EditNoteCommand.AddImage -> {
+                _state.update{previousState ->
+                    if(previousState is EditNoteState.Editing){
+                        val oldNote = previousState.note
+                        oldNote.content.toMutableList().apply {
+                            val lastItem = last()
+                            if(lastItem is ContentItem.Text && lastItem.content.isBlank()){
+                                removeAt(lastIndex)
+                            }
+                            add(ContentItem.Image(url = command.uri.toString()))
+                            add(ContentItem.Text(""))
+                        }.let{
+                            val newNote = oldNote.copy(content = it)
+                            previousState.copy(note = newNote)
+                        }
+                    }else{
+                        previousState
+                    }
+                }
+            }
+            is EditNoteCommand.DeleteImage -> {
+                _state.update { previousState ->
+                    if(previousState is EditNoteState.Editing){
+                        val oldNote = previousState.note
+                        oldNote.content.toMutableList().apply {
+                            removeAt(command.index)
+                        }.let {
+                            val newNote = oldNote.copy(content = it)
+                            previousState.copy(newNote)
+                        }
+                    }else{
+                        previousState
+                    }
+                }
+            }
         }
     }
 }
@@ -110,7 +163,16 @@ sealed interface EditNoteCommand{
     ): EditNoteCommand
 
     data class InputContent(
-        val content: String
+        val content: String,
+        val index : Int
+    ): EditNoteCommand
+
+    data class AddImage(
+        val uri : android.net.Uri
+    ): EditNoteCommand
+
+    data class DeleteImage(
+        val index : Int
     ): EditNoteCommand
 
     data object Save: EditNoteCommand
